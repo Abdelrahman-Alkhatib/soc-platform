@@ -1,0 +1,15 @@
+{
+ "weights": {
+  "severity": 2.9892,
+  "tactics": 1.8723,
+  "rules": 3.2395,
+  "important_host": -0.57,
+  "outside_address": 2.2904,
+  "login_success": -1.2684,
+  "night": -0.7603,
+  "known_tool": -2.1741,
+  "duration": 0.2375
+ },
+ "bias": -3.0421,
+ "seen": 334
+}

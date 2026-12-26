@@ -1,0 +1,24 @@
+{
+ "training_incidents": 334,
+ "test_days": 60,
+ "test_incidents": 324,
+ "real_incidents": 113,
+ "attacks_total": 119,
+ "attacks_detected": 119,
+ "missed": [],
+ "ranking_by_severity": 0.804,
+ "ranking_by_model": 0.956,
+ "false_alarms_first_by_severity": 0.63,
+ "false_alarms_first_by_model": 0.33,
+ "weights": {
+  "severity": 2.9891685268696526,
+  "tactics": 1.872345588957786,
+  "rules": 3.2395386133750255,
+  "important_host": -0.5699852004615305,
+  "outside_address": 2.290374260967345,
+  "login_success": -1.2683899467447843,
+  "night": -0.7603320727709928,
+  "known_tool": -2.1741268139702865,
+  "duration": 0.23748447092112746
+ }
+}

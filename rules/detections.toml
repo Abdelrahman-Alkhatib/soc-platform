@@ -1,0 +1,201 @@
+# Detection rules.
+#   match      every event that meets the conditions
+#   threshold  at least `count` events, or `count` different values of `distinct`, for one group inside `window` seconds
+#   sequence   the steps in order for one group inside `window` seconds
+#   first_seen a value never seen for that group during the learning period
+#   sum        total of a numeric field for one group inside `window` seconds
+# Conditions: a value matches exactly, `*` is a wildcard, a list means any of these, `not_` in front of a field excludes,
+# and `internal` or `external` checks the kind of address.
+
+[[rule]]
+id = "auth-bruteforce"
+title = "Repeated failed logins from one address"
+type = "threshold"
+severity = "medium"
+technique = "T1110.001 Password Guessing"
+tactic = "Credential Access"
+where = { action = "login", outcome = "failure" }
+group = ["src_ip", "host"]
+count = 12
+window = 300
+
+[[rule]]
+id = "auth-spray"
+title = "One address tried many accounts"
+type = "threshold"
+severity = "high"
+technique = "T1110.003 Password Spraying"
+tactic = "Credential Access"
+where = { action = "login", outcome = "failure" }
+group = ["src_ip"]
+distinct = "user"
+count = 8
+window = 900
+
+[[rule]]
+id = "auth-success-after-failures"
+title = "Login succeeded after repeated failures"
+type = "sequence"
+severity = "high"
+technique = "T1078 Valid Accounts"
+tactic = "Initial Access"
+group = ["src_ip", "host"]
+window = 1800
+steps = [ { action = "login", outcome = "failure", times = 8 }, { action = "login", outcome = "success" } ]
+
+[[rule]]
+id = "auth-new-external"
+title = "First login from an outside address for this account"
+type = "first_seen"
+severity = "low"
+technique = "T1078 Valid Accounts"
+tactic = "Initial Access"
+where = { action = "login", outcome = "success", src_ip = "external" }
+group = ["user"]
+value = "src_ip"
+
+[[rule]]
+id = "web-traversal"
+title = "Request tried to leave the web folder"
+type = "match"
+severity = "medium"
+technique = "T1190 Exploit Public-Facing Application"
+tactic = "Initial Access"
+where = { action = "web_request", path = ["*../*", "*%2e%2e%2f*", "*/etc/passwd*"] }
+group = ["src_ip"]
+
+[[rule]]
+id = "web-injection"
+title = "Request carried a database injection pattern"
+type = "match"
+severity = "medium"
+technique = "T1190 Exploit Public-Facing Application"
+tactic = "Initial Access"
+where = { action = "web_request", path = ["*union*select*", "*%27%20or%20*", "*sleep(*"] }
+group = ["src_ip"]
+
+[[rule]]
+id = "web-scan"
+title = "One address requested many missing pages"
+type = "threshold"
+severity = "low"
+technique = "T1595.003 Wordlist Scanning"
+tactic = "Reconnaissance"
+where = { action = "web_request", status = 404 }
+group = ["src_ip"]
+distinct = "path"
+count = 25
+window = 300
+
+[[rule]]
+id = "proc-office-shell"
+title = "Office document started a command shell"
+type = "match"
+severity = "high"
+technique = "T1204.002 Malicious File"
+tactic = "Execution"
+where = { action = "process_start", parent = ["*WINWORD.EXE", "*EXCEL.EXE"], process = ["*powershell.exe", "*cmd.exe", "*wscript.exe"] }
+group = ["host", "user"]
+
+[[rule]]
+id = "proc-encoded-powershell"
+title = "PowerShell ran an encoded command"
+type = "match"
+severity = "medium"
+technique = "T1059.001 PowerShell"
+tactic = "Execution"
+where = { action = "process_start", process = "*powershell.exe", command = ["* -enc *", "* -EncodedCommand *"] }
+group = ["host", "user"]
+
+[[rule]]
+id = "proc-shadow-delete"
+title = "Backup copies were deleted"
+type = "match"
+severity = "critical"
+technique = "T1490 Inhibit System Recovery"
+tactic = "Impact"
+where = { action = "process_start", command = ["*vssadmin* delete shadows*", "*wbadmin* delete*"] }
+group = ["host", "user"]
+
+[[rule]]
+id = "persist-task"
+title = "Scheduled task was created"
+type = "match"
+severity = "low"
+technique = "T1053.005 Scheduled Task"
+tactic = "Persistence"
+where = { action = "scheduled_task_created" }
+group = ["host", "user"]
+
+[[rule]]
+id = "persist-admin"
+title = "New account became an administrator"
+type = "sequence"
+severity = "high"
+technique = "T1136.001 Local Account"
+tactic = "Persistence"
+group = ["host", "path"]
+window = 1800
+steps = [ { action = "account_created" }, { action = "group_member_added" } ]
+
+[[rule]]
+id = "evade-log-clear"
+title = "Audit log was cleared"
+type = "match"
+severity = "high"
+technique = "T1070.001 Clear Windows Event Logs"
+tactic = "Defense Evasion"
+where = { action = "audit_log_cleared" }
+group = ["host", "user"]
+
+[[rule]]
+id = "lateral-fanout"
+title = "One account reached many machines"
+type = "threshold"
+severity = "medium"
+technique = "T1021 Remote Services"
+tactic = "Lateral Movement"
+where = { action = "login", outcome = "success", src_ip = "internal" }
+group = ["user", "src_ip"]
+distinct = "host"
+count = 5
+window = 900
+
+[[rule]]
+id = "net-internal-scan"
+title = "One machine probed many internal addresses"
+type = "threshold"
+severity = "medium"
+technique = "T1046 Network Service Discovery"
+tactic = "Discovery"
+where = { action = "connection", outcome = "failure", dst_ip = "internal" }
+group = ["src_ip"]
+distinct = "dst_ip"
+count = 15
+window = 300
+
+[[rule]]
+id = "net-dns-tunnel"
+title = "Many unique names under one domain"
+type = "threshold"
+severity = "high"
+technique = "T1071.004 DNS"
+tactic = "Command and Control"
+where = { action = "dns_query" }
+group = ["src_ip", "domain_parent"]
+distinct = "domain"
+count = 40
+window = 600
+
+[[rule]]
+id = "net-large-upload"
+title = "Large transfer to an outside address"
+type = "sum"
+severity = "medium"
+technique = "T1048 Exfiltration Over Alternative Protocol"
+tactic = "Exfiltration"
+where = { action = "connection", outcome = "success", dst_ip = "external" }
+group = ["src_ip", "dst_ip"]
+field = "bytes"
+count = 400000000
+window = 3600
